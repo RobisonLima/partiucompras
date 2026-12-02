@@ -268,6 +268,12 @@
   }
 }
 
+
+.section .item,.section .item:last-child{border:1px solid #111;border-radius:10px;margin:9px 12px;}
+.compras-section .item > .qty{cursor:pointer;font:inherit;font-weight:800;grid-area:quantidade;justify-self:end;}
+.modal{max-height:calc(100dvh - 36px);overflow:auto;}
+.unit-value-row input{min-width:0;width:100%;}
+#sameValueField .radio-option input,#valorChoiceField .radio-option input{width:auto;}
 </style>
 </head>
 <body>
@@ -283,19 +289,19 @@
         <span class="search-icon">🔎</span>
         <input id="searchDispensa" class="search-input" placeholder="Pesquisar na dispensa..." autocomplete="off">
       </div>
-      <div id="listaDispensa"></div>
+      <div id="listaDispensa"></div><div class="list-controls"><button type="button" class="btn danger-soft" id="btnLimparDispensa">Limpar dispensa</button></div>
       </div></section>
 
     <section class="section compras-section"><div class="section-header"><div><h1 class="section-title">LISTA DE COMPRAS</h1><div class="section-subtitle">Cadastre o produto e a quantidade. Adicione o valor quando estiver no mercado.</div></div><button class="add-btn" id="btnAddCompra">+</button></div><div class="search-wrap">
         <span class="search-icon">🔎</span>
         <input id="searchCompras" class="search-input" placeholder="Pesquisar na lista de compras..." autocomplete="off">
       </div>
-      <div id="listaCompras"></div><div class="list-controls"><button type="button" class="btn danger-soft" id="btnLimparCompras">Limpar toda lista</button><button type="button" class="btn btn-blue" id="btnFaltouComprar">Ver o que faltou comprar</button><button type="button" class="btn btn-orange" id="btnMostrarTudo">Mostrar tudo</button><button type="button" class="btn btn-yellow" id="btnTopo">Subir ao topo</button></div></section>
+      <div id="listaCompras"></div><div class="list-controls"><button type="button" class="btn danger-soft" id="btnLimparCompras">Limpar lista de compras</button><button type="button" class="btn btn-blue" id="btnFaltouComprar">Ver o que faltou comprar</button><button type="button" class="btn btn-orange" id="btnMostrarTudo">Mostrar tudo</button><button type="button" class="btn btn-yellow" id="btnTopo">Subir ao topo</button></div></section>
     <footer class="footer-note">
       Feito por Robison S de Lima
     </footer>
 </main>
-<div class="modal-backdrop" id="formModal"><div class="modal"><h2 id="modalTitle">Adicionar item</h2><form id="itemForm"><div class="form-grid"><div class="field"><label for="nome">Nome do produto</label><input id="nome" required maxlength="80" placeholder="Ex.: Nescau" autocomplete="off"></div><div class="field" id="priceField"><label for="preco">Preço unitário</label><input id="preco" inputmode="decimal" placeholder="Ex.: 12,90"></div><div class="field"><label for="quantidade">Quantidade</label><input id="quantidade" type="number" min="1" step="1" value="1" required></div>
+<div class="modal-backdrop" id="formModal"><div class="modal"><h2 id="modalTitle">Adicionar item</h2><form id="itemForm"><div class="form-grid"><div class="field"><label for="nome">Nome do produto</label><input id="nome" required maxlength="80" placeholder="Ex.: Nescau" autocomplete="off"></div><div class="field" id="priceField"><label for="preco">Preço unitário</label><input id="preco" inputmode="decimal" placeholder="Ex.: 12,90"></div><div class="field"><label for="quantidade">Quantidade</label><input id="quantidade" type="number" max="999" min="1" step="1" value="1" required></div>
 <div class="field" id="valorChoiceField">
   <label>Informar o valor?</label>
   <div class="value-mode">
@@ -304,7 +310,7 @@
   </div>
 
   <div id="sameValueField" style="display:none;margin-top:14px;">
-    <label>Os itens são todos do mesmo valor?</label>
+    <label>Os itens são todos do mesmo valor? (Sim: replicar o valor para os demais itens; Não: informar separado)</label>
     <div class="value-mode">
       <label class="radio-option"><input type="radio" name="mesmoValor" value="sim" checked> Sim</label>
       <label class="radio-option"><input type="radio" name="mesmoValor" value="nao"> Não</label>
@@ -354,95 +360,34 @@
 <script>
 const STORAGE_COMPRAS='lista_compras_v1',STORAGE_DISPENSA='dispensa_v1';let compras=load(STORAGE_COMPRAS),dispensa=load(STORAGE_DISPENSA),currentType='compra',editingId=null,pendingPurchase=null,filtroCompras='todos',buscaCompras='',buscaDispensa='',pendingConfirmAction=null;const formModal=document.getElementById('formModal'),confirmModal=document.getElementById('confirmModal'),itemForm=document.getElementById('itemForm'),nomeInput=document.getElementById('nome'),precoInput=document.getElementById('preco'),quantidadeInput=document.getElementById('quantidade'),priceField=document.getElementById('priceField');
 function load(k){try{const d=JSON.parse(localStorage.getItem(k));return Array.isArray(d)?d:[]}catch{return[]}}function save(){localStorage.setItem(STORAGE_COMPRAS,JSON.stringify(compras));localStorage.setItem(STORAGE_DISPENSA,JSON.stringify(dispensa));render()}function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}function normalizeName(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ')}function parseMoney(v){let t=String(v||'').trim().replace(/\s/g,'');if(!t)return 0;if(t.includes(',')&&t.includes('.'))t=t.lastIndexOf(',')>t.lastIndexOf('.')?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'');else if(t.includes(','))t=t.replace(',','.');const n=Number(t.replace(/[^\d.-]/g,''));return Number.isFinite(n)?n:0}function money(v){return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}function esc(t){return String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#039;')}function existsInPantry(n){const x=normalizeName(n);return dispensa.some(i=>normalizeName(i.nome)===x)}
-function openForm(type,item=null){currentType=type;editingId=item?item.id:null;document.getElementById('modalTitle').textContent=item?(type==='compra'?'Editar item da compra':'Editar item da dispensa'):(type==='compra'?'Adicionar à lista de compras':'Adicionar à dispensa');if(priceField)priceField.style.display='none';const valorChoiceField=document.getElementById('valorChoiceField');if(valorChoiceField)valorChoiceField.style.display=type==='compra'?'block':'none';nomeInput.value=item?.nome||'';precoInput.value='';quantidadeInput.value=item?.quantidade||1;const radioNao=document.querySelector('input[name="informarValor"][value="nao"]');if(radioNao)radioNao.checked=true;const mesmoValorSim=document.querySelector('input[name="mesmoValor"][value="sim"]');if(mesmoValorSim)mesmoValorSim.checked=true;const sameValueField=document.getElementById('sameValueField');if(sameValueField)sameValueField.style.display='none';const unitValues=document.getElementById('unitValues');if(unitValues){unitValues.style.display='none';unitValues.innerHTML='';}formModal.classList.add('open');setTimeout(()=>nomeInput.focus(),50)}function renderUnitValueInputs(){
-  const container=document.getElementById('unitValues');
-  const sameValueField=document.getElementById('sameValueField');
-  if(!container)return;
-
-  const qtd=Math.max(1,parseInt(quantidadeInput.value||'1',10));
-  const informar=document.querySelector('input[name="informarValor"]:checked')?.value==='sim';
-
-  if(currentType!=='compra'||!informar){
-    container.style.display='none';
-    container.innerHTML='';
-    if(sameValueField)sameValueField.style.display='none';
-    return;
-  }
-
-  // A pergunta sobre mesmo valor só aparece se houver mais de 1 unidade.
-  if(sameValueField){
-    sameValueField.style.display=qtd>1?'block':'none';
-  }
-
-  // Com apenas 1 item, basta um único campo de valor.
-  if(qtd===1){
-    container.style.display='grid';
-    container.innerHTML=`<div class="unit-value-row"><label>Valor</label><input type="text" inputmode="decimal" class="unit-price-input" placeholder="R$ 0,00"></div>`;
-    return;
-  }
-
-  const mesmoValor=document.querySelector('input[name="mesmoValor"]:checked')?.value!=='nao';
-
-  container.style.display='grid';
-
-  if(mesmoValor){
-    container.innerHTML=`<div class="unit-value-row"><label>Valor unitário</label><input type="text" inputmode="decimal" class="unit-price-input same-price-input" placeholder="R$ 0,00"></div>`;
-  }else{
-    container.innerHTML=Array.from({length:qtd},(_,idx)=>
-      `<div class="unit-value-row"><label>Item ${idx+1}</label><input type="text" inputmode="decimal" class="unit-price-input" placeholder="R$ 0,00"></div>`
-    ).join('');
-  }
+let editMode='normal', originalItem=null, draftPrices=[];
+const $=id=>document.getElementById(id);
+const radio=(name,value)=>document.querySelector(`input[name="${name}"][value="${value}"]`);
+const chosen=name=>document.querySelector(`input[name="${name}"]:checked`).value;
+function oldPrices(item){return Array.from({length:Number(item.quantidade)},(_,i)=>Array.isArray(item.precos)&&item.precos.length?(item.precos[i]??null):(Number(item.preco)>0?Number(item.preco):null));}
+function openForm(type,item=null,mode='normal'){
+ currentType=type;editingId=item?.id??null;originalItem=item;editMode=mode;draftPrices=item&&type==='compra'?oldPrices(item):[];
+ $('modalTitle').textContent=mode==='price'?'Editar valores':mode==='qty'?'Alterar quantidade':item?'Editar item':'Adicionar à '+(type==='compra'?'lista de compras':'dispensa');
+ priceField.style.display='none';nomeInput.value=item?.nome||'';nomeInput.readOnly=mode!=='normal';quantidadeInput.value=item?.quantidade||1;quantidadeInput.readOnly=mode==='price';
+ $('valorChoiceField').style.display=type==='compra'?'block':'none';radio('informarValor',mode!=='normal'||draftPrices.some(v=>v!==null)?'sim':'nao').checked=true;
+ radio('mesmoValor',draftPrices.some(v=>v!==draftPrices[0])?'nao':'sim').checked=true;
+ $('unitValues').innerHTML='';renderUnitValueInputs(false);formModal.classList.add('open');
 }
+function renderUnitValueInputs(preserve=true){
+ const c=$('unitValues'),q=Math.min(999,Math.max(1,Number(quantidadeInput.value)||1));
+ if(preserve){const prev=[...c.querySelectorAll('input')];if(prev.length){const vals=prev.map(i=>i.value===''?null:parseMoney(i.value));draftPrices=prev[0].dataset.same==='1'?Array(q).fill(vals[0]):vals;}}
+ const show=currentType==='compra'&&chosen('informarValor')==='sim';$('sameValueField').style.display=show&&q>1?'block':'none';c.style.display=show?'grid':'none';c.innerHTML='';if(!show)return;
+ const same=q===1||chosen('mesmoValor')==='sim';
+ for(let i=0;i<(same?1:q);i++){const row=document.createElement('div');row.className='unit-value-row';const label=document.createElement('label');label.textContent=same?'Valor unitário':'Item '+(i+1);const input=document.createElement('input');input.className='unit-price-input';input.inputMode='numeric';input.placeholder='R$ 0,00';input.required=true;input.dataset.same=same?'1':'0';const v=draftPrices[i];input.value=v==null?'':money(v);input.addEventListener('input',()=>{const digits=input.value.replace(/\D/g,'');input.value=digits?money(Number(digits)/100):'';});row.append(label,input);c.append(row);}
+}
+function editarQuantidade(id){const i=compras.find(x=>x.id===id);if(i)openForm('compra',i,'qty');}
 function closeForm(){formModal.classList.remove('open');itemForm.reset();quantidadeInput.value=1;editingId=null}
 function render(){renderCompras();renderDispensa();const total=compras.reduce((s,i)=>{if(Array.isArray(i.precos)&&i.precos.length)return s+i.precos.reduce((a,b)=>a+Number(b||0),0);return s+Number(i.preco||0)*Number(i.quantidade||0)},0);document.getElementById('totalCompra').textContent=money(total);const totalItens=document.getElementById('totalItens');if(totalItens)totalItens.textContent=`Total de itens: ${compras.reduce((s,i)=>s+Number(i.quantidade||0),0)}`}
-function renderCompras(){const el=document.getElementById('listaCompras');if(!compras.length){el.innerHTML='<div class="empty">Nenhum item na lista de compras. Toque no <strong>+</strong> para adicionar.</div>';return}let lista=filtroCompras==='faltando'?compras.filter(i=>!i.picked):compras;if(buscaCompras)lista=lista.filter(i=>normalizeName(i.nome).includes(normalizeName(buscaCompras)));if(!lista.length){el.innerHTML='<div class="empty">Nenhum item encontrado.</div>';return}el.innerHTML=lista.map(i=>{const precos=Array.isArray(i.precos)?i.precos:[];const somaPrecos=precos.length?precos.reduce((a,b)=>a+Number(b||0),0):Number(i.preco||0)*Number(i.quantidade||0);const textoPreco=precos.length?precos.map((p,idx)=>`Item ${idx+1}: ${money(p)}`).join('<br>'):(Number(i.preco||0)>0?money(i.preco):'Adicionar valor');return `<div class="item ${i.picked?'picked':''}"><div><div class="product-name ${i.pantryMatched?'in-pantry':''}">${esc(i.nome)}</div><div class="item-meta">${i.quantidade} un.${somaPrecos>0?` • Total: ${money(somaPrecos)}`:''}</div></div><div class="price-edit-wrap"><div class="price-display ${somaPrecos>0?'':'empty'}">${textoPreco}</div><button class="icon-btn" onclick="editarValorCompra('${i.id}')" title="Adicionar ou editar valor">✏️</button></div><div class="qty">${i.quantidade} un.</div><div class="actions purchase-actions"><div class="photo-item-actions"><button class="icon-btn camera-btn ${i.foto?'has-photo':''}" onclick="abrirCameraProduto('${i.id}')" title="${i.foto?'Tirar outra foto':'Adicionar foto'}">📷</button>${i.foto?`<button class="photo-link" onclick="visualizarFotoProduto('${i.id}')">Visualizar foto</button>`:''}</div><button class="icon-btn check" onclick="togglePicked('${i.id}')" title="${i.picked?'Desmarcar':'Marcar como comprado'}">✓</button><button class="icon-btn" onclick="editCompra('${i.id}')" title="Editar nome ou quantidade">📝</button><button class="icon-btn delete" onclick="deleteCompra('${i.id}')" title="Excluir">🗑️</button></div></div>`}).join('')}
+function renderCompras(){const el=document.getElementById('listaCompras');if(!compras.length){el.innerHTML='<div class="empty">Nenhum item na lista de compras. Toque no <strong>+</strong> para adicionar.</div>';return}let lista=filtroCompras==='faltando'?compras.filter(i=>!i.picked):[...compras].sort((a,b)=>Number(!!a.picked)-Number(!!b.picked));if(buscaCompras)lista=lista.filter(i=>normalizeName(i.nome).includes(normalizeName(buscaCompras)));if(!lista.length){el.innerHTML='<div class="empty">Nenhum item encontrado.</div>';return}el.innerHTML=lista.map(i=>{const precos=Array.isArray(i.precos)?i.precos:[];const somaPrecos=precos.length?precos.reduce((a,b)=>a+Number(b||0),0):Number(i.preco||0)*Number(i.quantidade||0);const textoPreco=precos.length?precos.map((p,idx)=>`Item ${idx+1}: ${money(p)}`).join('<br>'):(Number(i.preco||0)>0?money(i.preco):'Adicionar valor');return `<div class="item ${i.picked?'picked':''}"><div><div class="product-name ${i.pantryMatched?'in-pantry':''}">${esc(i.nome)}</div><div class="item-meta">${i.quantidade} un.${somaPrecos>0?` • Total: ${money(somaPrecos)}`:''}</div></div><div class="price-edit-wrap"><div class="price-display ${somaPrecos>0?'':'empty'}">${textoPreco}</div><button class="icon-btn" onclick="editarValorCompra('${i.id}')" title="Adicionar ou editar valor">✏️</button></div><button type="button" class="qty" onclick="editarQuantidade('${i.id}')" title="Alterar quantidade">${i.quantidade} un. ✏️</button><div class="actions purchase-actions"><div class="photo-item-actions"><button class="icon-btn camera-btn ${i.foto?'has-photo':''}" onclick="abrirCameraProduto('${i.id}')" title="${i.foto?'Tirar outra foto':'Adicionar foto'}">📷</button>${i.foto?`<button class="photo-link" onclick="visualizarFotoProduto('${i.id}')">Visualizar foto</button>`:''}</div><button class="icon-btn check" onclick="togglePicked('${i.id}')" title="${i.picked?'Desmarcar':'Marcar como comprado'}">✓</button><button class="icon-btn" onclick="editCompra('${i.id}')" title="Editar nome ou quantidade">📝</button><button class="icon-btn delete" onclick="deleteCompra('${i.id}')" title="Excluir">🗑️</button></div></div>`}).join('')}
 
 function renderDispensa(){const el=document.getElementById('listaDispensa');let lista=dispensa;if(buscaDispensa)lista=lista.filter(i=>normalizeName(i.nome).includes(normalizeName(buscaDispensa)));if(!lista.length){el.innerHTML='<div class="empty">Nenhum item encontrado na dispensa.</div>';return}el.innerHTML=lista.map(i=>`<div class="item"><div><div class="product-name">${esc(i.nome)}</div><div class="item-meta">${i.quantidade} un. na dispensa</div></div><div class="value"></div><div class="pantry-count">${i.quantidade} un.</div><div class="actions"><button class="icon-btn" onclick="editDispensa('${i.id}')">✏️</button><button class="icon-btn delete" onclick="deleteDispensa('${i.id}')">🗑️</button></div></div>`).join('')}
 
-function editarValorCompra(id){
-  const item=compras.find(x=>x.id===id);
-  if(!item)return;
-  const qtd=Math.max(1,Number(item.quantidade||1));
-  const valores=Array.isArray(item.precos)?item.precos.slice(0,qtd):[];
-  while(valores.length<qtd)valores.push(0);
-  let indice=0;
-
-  function salvar(){
-    compras=compras.map(x=>x.id===id?{...x,precos:valores,preco:0}:x);
-    save();
-  }
-
-  function proximo(){
-    if(indice>=qtd){salvar();return;}
-    const atual=Number(valores[indice]||0);
-    const entrada=prompt(`Valor do item ${indice+1} de ${qtd} - "${item.nome}":`,atual>0?atual.toFixed(2).replace('.',','):'');
-    if(entrada===null)return;
-    const valor=parseMoney(entrada);
-    valores[indice]=valor;
-
-    if(qtd>1 && indice===0){
-      const modal=document.getElementById('replicarValorModal');
-      document.getElementById('replicarValorTexto').textContent=`Deseja replicar ${money(valor)} para os demais ${qtd-1} item(ns)?`;
-      modal.classList.add('open');
-
-      document.getElementById('btnReplicarSim').onclick=()=>{
-        modal.classList.remove('open');
-        for(let i=1;i<qtd;i++)valores[i]=valor;
-        salvar();
-      };
-      document.getElementById('btnReplicarNao').onclick=()=>{
-        modal.classList.remove('open');
-        indice++;
-        proximo();
-      };
-      return;
-    }
-
-    indice++;
-    proximo();
-  }
-  proximo();
-}
+function editarValorCompra(id){const i=compras.find(x=>x.id===id);if(i)openForm('compra',i,'price');}
 function togglePicked(id){compras=compras.map(i=>i.id===id?{...i,picked:!i.picked}:i);save()}
 function openActionConfirm(message,action,title='Confirmar'){
   const modal=document.getElementById('actionConfirmModal');
@@ -515,11 +460,17 @@ function deleteDispensa(id){
     save();
   },'Excluir item');
 }
-function commitPurchase(item){if(editingId)compras=compras.map(x=>x.id===editingId?{...item,id:editingId,preco:Number(x.preco||0),precos:Array.isArray(x.precos)?x.precos.slice(0,Number(item.quantidade||1)):[],picked:!!x.picked,foto:x.foto||''}:x);else compras.push({...item,id:uid(),preco:0,precos:Array.isArray(item.precos)?item.precos:[],picked:false});save();closeForm()}
-itemForm.addEventListener('submit',e=>{e.preventDefault();const nome=nomeInput.value.trim(),quantidade=Math.max(1,parseInt(quantidadeInput.value||'1',10));if(!nome)return;if(currentType==='dispensa'){const item={nome,quantidade};if(editingId)dispensa=dispensa.map(x=>x.id===editingId?{...item,id:editingId}:x);else dispensa.push({...item,id:uid()});compras=compras.map(c=>({...c,pantryMatched:existsInPantry(c.nome)||normalizeName(c.nome)===normalizeName(nome)}));save();closeForm();return}let precos=[];if(currentType==='compra'&&document.querySelector('input[name="informarValor"]:checked')?.value==='sim'){const qtdAtual=Math.max(1,parseInt(quantidadeInput.value||'1',10));const mesmoValor=qtdAtual===1||document.querySelector('input[name="mesmoValor"]:checked')?.value!=='nao';const inputs=[...document.querySelectorAll('.unit-price-input')];if(mesmoValor&&inputs.length){const valorUnitario=parseMoney(inputs[0].value);precos=Array.from({length:qtdAtual},()=>valorUnitario);}else{precos=inputs.map(inp=>parseMoney(inp.value));}}const pantryMatch=existsInPantry(nome),item={nome,preco:0,precos,quantidade,pantryMatched:pantryMatch};if(pantryMatch){pendingPurchase=item;document.getElementById('confirmProduct').textContent=`"${nome}"`;confirmModal.classList.add('open');return}commitPurchase(item)});
+function commitPurchase(item){if(editingId)compras=compras.map(x=>x.id===editingId?{...x,...item}:x);else compras.unshift({...item,id:uid(),picked:false});save();closeForm();}
+itemForm.addEventListener('submit',e=>{e.preventDefault();const nome=nomeInput.value.trim(),quantidade=Number(quantidadeInput.value);if(!nome||!Number.isInteger(quantidade)||quantidade<1||quantidade>999)return;
+ if(currentType==='dispensa'){const item={nome,quantidade};if(editingId)dispensa=dispensa.map(x=>x.id===editingId?{...x,...item}:x);else dispensa.unshift({...item,id:uid()});compras=compras.map(c=>({...c,pantryMatched:existsInPantry(c.nome)}));save();closeForm();return;}
+ if(originalItem&&quantidade!==Number(originalItem.quantidade)&&chosen('informarValor')==='nao'){radio('informarValor','sim').checked=true;renderUnitValueInputs(false);return;}
+ let precos=[];if(chosen('informarValor')==='sim'){const inputs=[...$('unitValues').querySelectorAll('input')];if(inputs.some(i=>!i.value))return;precos=inputs.map(i=>parseMoney(i.value));if(quantidade===1||chosen('mesmoValor')==='sim')precos=Array(quantidade).fill(precos[0]);}
+ const pantryMatch=existsInPantry(nome),item={nome,quantidade,preco:0,precos,pantryMatched:pantryMatch};if(pantryMatch&&(!originalItem||normalizeName(originalItem.nome)!==normalizeName(nome))){pendingPurchase=item;$('confirmProduct').textContent=nome;confirmModal.classList.add('open');return;}commitPurchase(item);
+});
+$('btnLimparDispensa').onclick=()=>openActionConfirm('TEM CERTEZA QUE DESEJA LIMPAR LISTA?',()=>{dispensa=[];compras=compras.map(i=>({...i,pantryMatched:false}));save();},'Limpar dispensa');
 document.querySelectorAll('input[name="informarValor"]').forEach(r=>r.addEventListener('change',renderUnitValueInputs));
 document.querySelectorAll('input[name="mesmoValor"]').forEach(r=>r.addEventListener('change',renderUnitValueInputs));
-quantidadeInput.addEventListener('input',renderUnitValueInputs);
+quantidadeInput.addEventListener('input',()=>{if(currentType==='compra'&&originalItem&&Number(quantidadeInput.value)!==Number(originalItem.quantidade)){radio('informarValor','sim').checked=true;}renderUnitValueInputs();});
 document.getElementById('searchCompras').addEventListener('input',e=>{buscaCompras=e.target.value;renderCompras()});
 document.getElementById('searchDispensa').addEventListener('input',e=>{buscaDispensa=e.target.value;renderDispensa()});
 document.getElementById('btnTopo').onclick=()=>document.querySelector('.total-card').scrollIntoView({behavior:'smooth',block:'start'});
@@ -529,7 +480,7 @@ document.getElementById('btnLimparCompras').onclick=()=>{
     compras=[];
     filtroCompras='todos';
     save();
-  },'Limpar toda lista');
+  },'Limpar lista de compras');
 };
 document.getElementById('btnFaltouComprar').onclick=()=>{filtroCompras='faltando';renderCompras()};
 document.getElementById('btnMostrarTudo').onclick=()=>{filtroCompras='todos';renderCompras()};
