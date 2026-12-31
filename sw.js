@@ -1,5 +1,5 @@
 /* Incrementar a versão em cada publicação que alterar os arquivos. */
-const CACHE='partiu-compras-v2.0.1';
+const CACHE='partiu-compras-v2.0.2';
 const BASE=new URL('./',self.location.href);
 const SHELL=['./','index.html','style.css','app.js','config.js','manifest.webmanifest','pwa.js','familia-mercado.webp','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 const sdk='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js';

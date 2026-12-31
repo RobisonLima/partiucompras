@@ -319,3 +319,12 @@ body{min-height:100vh}
 .compras-section .item .price-edit-wrap{min-width:0}
 .compras-section .item .item-meta{display:block}
 @media(max-width:760px){.login-shell{margin:0 auto;padding:12px;max-width:520px;grid-template-columns:1fr}.login-art{min-height:0;padding:18px;border-radius:22px 22px 0 0}.login-art img{max-height:215px}.login-art h1{font-size:2rem;margin:10px 0 4px}.login-art p{font-size:.9rem}.login-panel{padding:24px 20px;border-radius:0 0 22px 22px}.familybar{gap:8px}.familybar .identity{flex-basis:100%}}
+
+/* Histórico de compras: editar apenas o nome do mercado. */
+.history-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.history-row .history-edit{background:#e7f4ee;color:#126347;border:1px solid #b9dec9;min-height:40px}
+#editMarketDate{margin-bottom:4px}
+@media(max-width:520px){
+ .history-row .history-actions{flex-basis:100%;justify-content:flex-start}
+ .history-row .history-actions button{flex:1;min-height:44px}
+}

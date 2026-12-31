@@ -148,12 +148,12 @@ if(btnOcultarDispensa&&conteudoDispensa){
 const btnAddCompra=document.getElementById('btnAddCompra');
 const btnAddDispensa=document.getElementById('btnAddDispensa');
 if(btnAddCompra)btnAddCompra.onclick=()=>openForm('compra');
-if(btnAddDispensa)btnAddDispensa.onclick=()=>openForm('dispensa');document.getElementById('btnCancelar').onclick=closeForm;document.getElementById('confirmNo').onclick=()=>{confirmModal.classList.remove('open');pendingPurchase=null;closeForm()};document.getElementById('confirmYes').onclick=()=>{confirmModal.classList.remove('open');if(pendingPurchase){pendingPurchase.pantryMatched=true;commitPurchase(pendingPurchase)}pendingPurchase=null};formModal.onclick=e=>{if(e.target===formModal)closeForm()};confirmModal.onclick=e=>{if(e.target===confirmModal){confirmModal.classList.remove('open');pendingPurchase=null}};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!busy){document.querySelectorAll('.modal-backdrop.open').forEach(el=>el.classList.remove('open'));pendingPurchase=null;pendingConfirmAction=null;}});window.editarValorCompra=editarValorCompra;window.togglePicked=togglePicked;window.editCompra=editCompra;window.editDispensa=editDispensa;window.deleteCompra=deleteCompra;window.deleteDispensa=deleteDispensa;
+if(btnAddDispensa)btnAddDispensa.onclick=()=>openForm('dispensa');document.getElementById('btnCancelar').onclick=closeForm;document.getElementById('confirmNo').onclick=()=>{confirmModal.classList.remove('open');pendingPurchase=null;closeForm()};document.getElementById('confirmYes').onclick=()=>{confirmModal.classList.remove('open');if(pendingPurchase){pendingPurchase.pantryMatched=true;commitPurchase(pendingPurchase)}pendingPurchase=null};formModal.onclick=e=>{if(e.target===formModal)closeForm()};confirmModal.onclick=e=>{if(e.target===confirmModal){confirmModal.classList.remove('open');pendingPurchase=null}};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!busy){document.querySelectorAll('.modal-backdrop.open').forEach(el=>el.classList.remove('open'));pendingPurchase=null;pendingConfirmAction=null;editMarketId=null;}});window.editarValorCompra=editarValorCompra;window.togglePicked=togglePicked;window.editCompra=editCompra;window.editDispensa=editDispensa;window.deleteCompra=deleteCompra;window.deleteDispensa=deleteDispensa;
 
 /* Partiu Compras 2.0: autenticação, sincronização e histórico. */
 const cfg=window.PARTIU_CONFIG||{};
 let db=null,activeUser=null,revision=0,lastState={compras:[],dispensa:[]},busy=false,loaded=false,recovery=false,loadingSession=false;
-let historyRows=[],historyOffset=0,historyGeneration=0,checkoutDraft=null;
+let historyRows=[],historyOffset=0,historyGeneration=0,checkoutDraft=null,editMarketId=null;
 const clone=v=>JSON.parse(JSON.stringify(v));
 const normalizeFamily=v=>normalizeName(v).replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
 const redirectUrl=location.origin+location.pathname.replace(/[^/]*$/,'');
@@ -232,7 +232,7 @@ async function startSession(session){
  finally{loadingSession=false;setBusy(false);}
 }
 function clearSession(){
- activeUser=null;loaded=false;revision=0;compras=[];dispensa=[];buscaCompras='';buscaDispensa='';filtroCompras='todos';$('searchCompras').value='';$('searchDispensa').value='';lastState={compras:[],dispensa:[]};historyRows=[];historyGeneration++;checkoutDraft=null;$('checkoutItems').replaceChildren();$('historyItems').replaceChildren();$('checkoutTotal').replaceChildren();$('historyTotal').replaceChildren();$('marketName').value='';pendingConfirmAction=null;pendingPurchase=null;produtoFotoId=null;
+ activeUser=null;loaded=false;revision=0;compras=[];dispensa=[];buscaCompras='';buscaDispensa='';filtroCompras='todos';$('searchCompras').value='';$('searchDispensa').value='';lastState={compras:[],dispensa:[]};historyRows=[];historyGeneration++;checkoutDraft=null;editMarketId=null;$('editMarketName').value='';$('editMarketMessage').textContent='';$('checkoutItems').replaceChildren();$('historyItems').replaceChildren();$('checkoutTotal').replaceChildren();$('historyTotal').replaceChildren();$('marketName').value='';pendingConfirmAction=null;pendingPurchase=null;produtoFotoId=null;
  document.querySelectorAll('.modal-backdrop.open').forEach(e=>e.classList.remove('open'));$('fotoProdutoPreview').removeAttribute('src');$('historyList').textContent='';render();showAuth();
 }
 function authError(msg){return String(msg||'').toLowerCase().includes('email not confirmed')?'Confirme o e-mail cadastrado para entrar.':'Não foi possível concluir. Confira os dados e a conexão.';}
@@ -364,8 +364,11 @@ function renderHistory(){
  for(const r of historyRows){
   const div=document.createElement('article');div.className='history-row';
   const main=document.createElement('div');const name=document.createElement('strong');name.textContent=r.mercado||'Mercado não informado';const small=document.createElement('small');small.textContent=dateText(r.encerrada_em)+' · '+r.total_itens+' unidades';main.append(name,small);
-  const amount=document.createElement('strong');amount.textContent=money(Number(r.total_centavos)/100);const btn=document.createElement('button');btn.className='btn secondary';btn.textContent='Visualizar';btn.onclick=()=>openHistory(r);
-  div.append(main,amount,btn);el.append(div);
+  const amount=document.createElement('strong');amount.textContent=money(Number(r.total_centavos)/100);
+  const actions=document.createElement('div');actions.className='history-actions';
+  const edit=document.createElement('button');edit.type='button';edit.className='btn secondary history-edit';edit.textContent='✏️ Editar mercado';edit.title='Alterar somente o nome do mercado';edit.setAttribute('aria-label','Editar nome do mercado da compra de '+dateText(r.encerrada_em));edit.onclick=()=>openEditMarket(r);
+  const btn=document.createElement('button');btn.type='button';btn.className='btn secondary';btn.textContent='Visualizar';btn.onclick=()=>openHistory(r);
+  actions.append(edit,btn);div.append(main,amount,actions);el.append(div);
  }
  $('historySummary').textContent=historyRows.length+' compra(s) exibida(s) · '+money(historyRows.reduce((s,r)=>s+Number(r.total_centavos),0)/100);
 }
@@ -379,6 +382,33 @@ async function fetchHistory(reset=false){
   historyRows=historyRows.concat(data);historyOffset=historyRows.length;$('historyMore').hidden=data.length<50;renderHistory();
  }catch(e){if(gen===historyGeneration){$('historyList').textContent='Não foi possível carregar o histórico. Tente atualizar.';$('historyMore').hidden=true;}}
 }
+function openEditMarket(r){
+ if(!loaded||!activeUser||busy||!r?.id)return;
+ editMarketId=r.id;
+ $('editMarketDate').textContent='Compra de '+dateText(r.encerrada_em)+' · '+money(Number(r.total_centavos)/100);
+ $('editMarketName').value=r.mercado||'';$('editMarketMessage').textContent='';
+ $('editMarketModal').classList.add('open');$('editMarketName').focus();
+}
+function closeEditMarket(){
+ if(busy)return;
+ $('editMarketModal').classList.remove('open');editMarketId=null;$('editMarketName').value='';$('editMarketMessage').textContent='';
+}
+$('editMarketCancel').onclick=closeEditMarket;
+$('editMarketForm').onsubmit=async e=>{
+ e.preventDefault();if(!loaded||!db||!activeUser||busy||!editMarketId)return;
+ const who=activeUser,id=editMarketId,nome=$('editMarketName').value.trim(),msg=$('editMarketMessage');
+ if([...nome].length>120){msg.textContent='Informe um nome com até 120 caracteres.';return;}
+ setBusy(true);$('editMarketSave').disabled=true;msg.textContent='';
+ try{
+  const {data,error}=await db.from('pc_historico').update({mercado:nome}).eq('familia_id',who).eq('id',id).select('id,mercado').maybeSingle();
+  if(error)throw error;if(activeUser!==who||editMarketId!==id)return;
+  if(!data){msg.textContent='Compra não encontrada ou sem permissão para alterar.';return;}
+  historyRows=historyRows.map(r=>r.id===id?{...r,mercado:data.mercado}:r);
+  $('editMarketModal').classList.remove('open');editMarketId=null;$('editMarketName').value='';$('editMarketDate').textContent='';
+  renderHistory();syncLabel('Mercado atualizado online');notice('Nome do mercado atualizado no histórico.');
+ }catch(e){if(activeUser===who&&editMarketId===id)msg.textContent='Não foi possível salvar. Confira a conexão e se a atualização SQL V2.0.2 foi executada.';}
+ finally{$('editMarketSave').disabled=false;setBusy(false);}
+};
 function openHistory(r){
  $('historyTitle').textContent=r.mercado||'Compra encerrada';$('historyDate').textContent=dateText(r.encerrada_em);
  $('historyItems').innerHTML=receiptRows(r.itens,true);$('historyTotal').innerHTML=receiptTotal(r.total_itens,r.total_centavos,r.itens.length);$('historyModal').classList.add('open');
